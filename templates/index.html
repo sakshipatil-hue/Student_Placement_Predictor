@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Placement Predictor</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #f4f6fb; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 2rem; }
+    .card { background: #fff; border-radius: 16px; padding: 2rem; max-width: 600px; width: 100%; box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
+    h1 { font-size: 22px; font-weight: 600; margin-bottom: 4px; color: #111; }
+    .sub { color: #666; font-size: 14px; margin-bottom: 1.5rem; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field.full { grid-column: 1 / -1; }
+    label { font-size: 12px; font-weight: 600; color: #444; text-transform: uppercase; letter-spacing: .04em; }
+    input, select { padding: 9px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; color: #111; background: #fafafa; }
+    input:focus, select:focus { outline: none; border-color: #1a6ef5; background: #fff; }
+    .btn { width: 100%; margin-top: 1.25rem; padding: 12px; background: #1a6ef5; color: #fff; font-size: 15px; font-weight: 600; border: none; border-radius: 10px; cursor: pointer; transition: opacity .15s; }
+    .btn:hover { opacity: .88; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .result { margin-top: 1.5rem; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; display: none; }
+    .result-top { padding: 1.25rem; background: #f9fafb; }
+    .prob-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+    .prob-pct { font-size: 36px; font-weight: 700; }
+    .bar-track { height: 8px; background: #e5e7eb; border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 99px; width: 0; transition: width 1s ease; }
+    .verdict { display: inline-block; margin-top: 8px; font-size: 12px; font-weight: 600; padding: 3px 12px; border-radius: 99px; }
+    .result-body { padding: 1.25rem; font-size: 14px; color: #374151; line-height: 1.7; }
+    .tip { background: #eff6ff; border-left: 3px solid #1a6ef5; padding: 10px 14px; border-radius: 0 8px 8px 0; font-size: 13px; margin-top: 12px; }
+  </style>
+</head>
+<body>
+<div class="card">
+  <h1>Student Placement Predictor</h1>
+  <p class="sub">Enter your academic profile to predict placement probability</p>
+
+  <div class="grid">
+    <div class="field">
+      <label>Gender</label>
+      <select id="gender"><option value="M">Male</option><option value="F">Female</option></select>
+    </div>
+    <div class="field">
+      <label>Work Experience</label>
+      <select id="workex"><option value="No">No</option><option value="Yes">Yes</option></select>
+    </div>
+    <div class="field">
+      <label>10th % (SSC)</label>
+      <input type="number" id="ssc_p" value="70" min="0" max="100" step="0.1">
+    </div>
+    <div class="field">
+      <label>12th % (HSC)</label>
+      <input type="number" id="hsc_p" value="70" min="0" max="100" step="0.1">
+    </div>
+    <div class="field">
+      <label>Degree %</label>
+      <input type="number" id="degree_p" value="70" min="0" max="100" step="0.1">
+    </div>
+    <div class="field">
+      <label>MBA %</label>
+      <input type="number" id="mba_p" value="60" min="0" max="100" step="0.1">
+    </div>
+    <div class="field">
+      <label>Employability Test %</label>
+      <input type="number" id="etest_p" value="65" min="0" max="100" step="0.1">
+    </div>
+    <div class="field">
+      <label>Specialisation</label>
+      <select id="specialisation">
+        <option value="Mkt&Fin">Marketing & Finance</option>
+        <option value="Mkt&HR">Marketing & HR</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Degree Type</label>
+      <select id="degree_t">
+        <option value="Sci&Tech">Science & Tech</option>
+        <option value="Comm&Mgmt">Commerce & Mgmt</option>
+        <option value="Others">Others</option>
+      </select>
+    </div>
+  </div>
+
+  <button class="btn" id="btn" onclick="predict()">Predict My Placement Chances</button>
+
+  <div class="result" id="result">
+    <div class="result-top">
+      <div class="prob-row">
+        <span style="font-size:14px;color:#666">Placement Probability</span>
+        <span class="prob-pct" id="pct">—</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill" id="bar"></div></div>
+      <span class="verdict" id="verdict"></span>
+    </div>
+    <div class="result-body">
+      <div id="msg"></div>
+      <div class="tip" id="tip"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+async function predict() {
+  const btn = document.getElementById('btn');
+  btn.disabled = true; btn.textContent = 'Predicting...';
+
+  const payload = {
+    gender: document.getElementById('gender').value,
+    workex: document.getElementById('workex').value,
+    ssc_p: document.getElementById('ssc_p').value,
+    hsc_p: document.getElementById('hsc_p').value,
+    degree_p: document.getElementById('degree_p').value,
+    mba_p: document.getElementById('mba_p').value,
+    etest_p: document.getElementById('etest_p').value,
+    specialisation: document.getElementById('specialisation').value,
+    degree_t: document.getElementById('degree_t').value,
+  };
+
+  try {
+    const res = await fetch('/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const d = await res.json();
+    if (d.error) { alert('Error: ' + d.error); return; }
+
+    const pct = d.probability;
+    const color = pct >= 75 ? '#16a34a' : pct >= 50 ? '#d97706' : '#dc2626';
+    const bgColor = pct >= 75 ? '#dcfce7' : pct >= 50 ? '#fef3c7' : '#fee2e2';
+
+    document.getElementById('pct').textContent = pct + '%';
+    document.getElementById('pct').style.color = color;
+    document.getElementById('bar').style.width = pct + '%';
+    document.getElementById('bar').style.background = color;
+    document.getElementById('verdict').textContent = d.verdict;
+    document.getElementById('verdict').style.background = bgColor;
+    document.getElementById('verdict').style.color = color;
+    document.getElementById('msg').textContent =
+      d.placed ? 'Your profile shows strong placement potential based on historical data.'
+                : 'Your profile needs strengthening. Focus on the areas below.';
+    document.getElementById('tip').textContent =
+      pct >= 75 ? 'Keep up your academic performance and prepare for technical interviews.'
+      : pct >= 50 ? 'Consider gaining work experience or improving your employability test score.'
+      : 'Focus on boosting your degree percentage and gaining practical experience.';
+    document.getElementById('result').style.display = 'block';
+  } catch(e) {
+    alert('Could not connect to server.');
+  }
+  btn.disabled = false; btn.textContent = 'Predict My Placement Chances';
+}
+</script>
+</body>
+</html>
